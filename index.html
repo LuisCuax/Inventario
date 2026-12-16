@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motorshop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              850: '#172033',
+              950: '#0b1120',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+
+<body class="min-h-screen bg-slate-100 text-slate-900 antialiased selection:bg-slate-800 selection:text-white">
+
+  <!-- Estado de carga inicial de sesión -->
+  <div id="auth-loading" class="min-h-screen flex items-center justify-center p-4">
+    <div class="flex flex-col items-center gap-3 text-slate-600">
+      <svg class="h-8 w-8 animate-spin text-slate-800" xmlns="http://www.w3.org/2000/svg" fill="none"
+        viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <p class="text-sm font-medium">Verificando sesión...</p>
+    </div>
+  </div>
+
+  <!-- Vista de Login -->
+  <main id="login-view" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-100">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 px-6 py-6 text-white">
+        <div class="flex items-center gap-3">
+          <div
+            class="h-10 w-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0">
+            <svg class="h-5 w-5 text-slate-200" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+              stroke-width="1.8" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold tracking-tight">Motorshop</h1>
+            <p class="text-xs text-slate-300">Inicia sesión para consultar y administrar unidades</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-6">
+        <!-- Aviso si aún no se configuran credenciales de Supabase -->
+        <div id="config-warning"
+          class="hidden mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
+          <p class="font-semibold">Configuración pendiente</p>
+          <p class="mt-1">Edita <code class="font-mono bg-amber-100 px-1 py-0.5 rounded">supabase-client.js</code> con
+            tu <code class="font-mono">SUPABASE_URL</code> y <code class="font-mono">SUPABASE_ANON_KEY</code>.</p>
+        </div>
+
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              Correo electrónico
+            </label>
+            <input id="login-email" name="email" type="email" autocomplete="email" required placeholder="tu@correo.com"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/20" />
+          </div>
+
+          <div>
+            <label for="login-password" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              Contraseña
+            </label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required
+              placeholder="••••••••"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/20" />
+          </div>
+
+          <div id="login-error"
+            class="hidden rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"></div>
+
+          <button id="btn-login" type="submit"
+            class="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed transition-colors">
+            Ingresar
+          </button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <!-- Vista del Dashboard -->
+  <div id="dashboard-view" class="hidden min-h-screen flex flex-col">
+    <!-- Barra superior -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 min-w-0">
+          <img
+            src="./logo-motorshop.jpg"
+            alt="Motorshop"
+            class="h-11 sm:h-12 w-auto rounded-xl bg-black object-contain shadow-sm shrink-0"
+          />
+          <h1 class="sr-only">MOTORSHOP</h1>
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span id="branch-badge"
+              class="hidden inline-flex items-center rounded-full bg-slate-900 px-3 py-0.5 text-sm font-semibold text-white">
+            </span>
+            <span id="total-count"
+              class="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-3 py-0.5 text-sm font-semibold text-slate-700">
+              0 unidades
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+          <button id="btn-new-moto" type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm sm:text-base font-semibold text-white shadow-sm hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800 focus:ring-offset-2 transition-colors">
+            <span class="text-lg leading-none">+</span>
+            <span>Nueva Moto</span>
+          </button>
+
+          <button id="btn-logout" type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300 transition-colors"
+            title="Cerrar sesión">
+            <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+            </svg>
+            <span class="hidden sm:inline">Cerrar sesión</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+      <!-- Barra de búsqueda y filtros -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+          <!-- Buscador -->
+          <div class="relative flex-1">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+              xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input id="search-input" type="search"
+              placeholder="Buscar por folio, unidad, no. serie, no. motor o cliente..."
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/70 pl-10 pr-9 py-2.5 text-base text-slate-900 placeholder-slate-400 focus:bg-white focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15 transition-colors" />
+            <button id="btn-clear-search" type="button" aria-label="Limpiar búsqueda"
+              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70">
+              <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Filtros rápidos -->
+          <div
+            class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 self-start lg:self-auto w-full sm:w-auto overflow-x-auto"
+            role="group" aria-label="Filtrar por disponibilidad">
+            <button type="button" data-filter="todas"
+              class="filter-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors bg-slate-900 text-white shadow-sm whitespace-nowrap">
+              Todas
+            </button>
+            <button type="button" data-filter="con_cliente"
+              class="filter-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors text-slate-600 hover:text-slate-900 whitespace-nowrap">
+              Entregas
+            </button>
+            <button type="button" data-filter="disponibles"
+              class="filter-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors text-slate-600 hover:text-slate-900 whitespace-nowrap">
+              Disponibles
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Estado de carga de inventario -->
+      <div id="inventory-loading" class="hidden bg-white rounded-2xl border border-slate-200 p-12 text-center">
+        <svg class="h-7 w-7 animate-spin text-slate-700 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none"
+          viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <p class="mt-3 text-sm font-medium text-slate-600">Cargando inventario...</p>
+      </div>
+
+      <!-- Estado vacío -->
+      <div id="inventory-empty" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center">
+        <div class="mx-auto h-12 w-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center">
+          <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6"
+            stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+        </div>
+        <h2 id="empty-title" class="mt-3 text-base font-bold text-slate-900">No hay motocicletas registradas</h2>
+        <p id="empty-subtitle" class="mt-1 text-sm text-slate-500">Agrega una unidad nueva usando el botón "+ Nueva
+          Moto".</p>
+      </div>
+
+      <!-- Vista Escritorio: Tabla -->
+      <section id="inventory-table-wrapper"
+        class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr
+                class="border-b border-slate-200 bg-slate-50/90 text-sm font-bold uppercase tracking-wider text-slate-600">
+                <th class="px-4 py-3.5">Unidad</th>
+                <th class="px-4 py-3.5">No. Serie</th>
+                <th class="px-4 py-3.5">No. Motor</th>
+                <th class="px-4 py-3.5">Folio</th>
+                <th class="px-4 py-3.5">Cliente</th>
+                <th class="px-4 py-3.5">Enganche</th>
+                <th class="px-4 py-3.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-table-body" class="divide-y divide-slate-200 text-base text-slate-800">
+              <!-- Filas generadas dinámicamente -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Vista Móvil: Tarjetas apiladas -->
+      <section id="inventory-cards-container" class="md:hidden space-y-3">
+        <!-- Tarjetas generadas dinámicamente -->
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Agregar / Editar -->
+  <div id="moto-modal" class="hidden fixed inset-0 z-40 overflow-y-auto" role="dialog" aria-modal="true"
+    aria-labelledby="modal-title">
+    <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity" data-close-modal="moto-modal"></div>
+
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="relative w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
+          <h2 id="modal-title" class="text-base sm:text-lg font-bold text-slate-900">Nueva Motocicleta</h2>
+          <button type="button" data-close-modal="moto-modal"
+            class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors"
+            aria-label="Cerrar modal">
+            <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="moto-form" novalidate class="p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="field-unidad" class="block text-sm font-bold uppercase tracking-wide text-slate-600 mb-1.5">
+                Unidad (Marca, modelo y año)
+              </label>
+              <input id="field-unidad" name="unidad" type="text" placeholder="Ej. Italika FT150 2025"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 placeholder-slate-400 focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15" />
+            </div>
+
+            <div>
+              <label for="field-numero_serie"
+                class="block text-sm font-bold uppercase tracking-wide text-slate-600 mb-1.5">
+                No. Serie
+              </label>
+              <input id="field-numero_serie" name="numero_serie" type="text" placeholder="Número de serie / NIV"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-mono text-slate-900 placeholder-slate-400 placeholder:font-sans focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15" />
+            </div>
+
+            <div>
+              <label for="field-numero_motor"
+                class="block text-sm font-bold uppercase tracking-wide text-slate-600 mb-1.5">
+                No. Motor
+              </label>
+              <input id="field-numero_motor" name="numero_motor" type="text" placeholder="Número de motor"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-mono text-slate-900 placeholder-slate-400 placeholder:font-sans focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15" />
+            </div>
+
+            <div>
+              <label for="field-folio" class="block text-sm font-bold uppercase tracking-wide text-slate-600 mb-1.5">
+                Folio
+              </label>
+              <input id="field-folio" name="folio" type="text" placeholder="Ej. F-0142"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 placeholder-slate-400 focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15" />
+            </div>
+
+            <div>
+              <label for="field-cliente" class="block text-sm font-bold uppercase tracking-wide text-slate-600 mb-1.5">
+                Cliente
+              </label>
+              <input id="field-cliente" name="cliente" type="text" placeholder="Nombre del cliente (vacío = disponible)"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 placeholder-slate-400 focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15" />
+            </div>
+
+            <div>
+              <label for="field-enganche" class="block text-sm font-bold uppercase tracking-wide text-slate-600 mb-1.5">
+                Enganche
+              </label>
+              <input id="field-enganche" name="enganche" type="text" placeholder="Ej. $5,000"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 placeholder-slate-400 focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15" />
+            </div>
+          </div>
+
+          <div>
+            <label for="field-descripcion"
+              class="block text-sm font-bold uppercase tracking-wide text-slate-600 mb-1.5">
+              Descripción / Nota
+            </label>
+            <textarea id="field-descripcion" name="descripcion" rows="3"
+              placeholder="Color, detalles, observaciones, condiciones, etc."
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 placeholder-slate-400 focus:border-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800/15 resize-y"></textarea>
+          </div>
+
+          <div id="moto-form-error"
+            class="hidden rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"></div>
+
+          <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+            <button type="button" data-close-modal="moto-modal"
+              class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+              Cancelar
+            </button>
+            <button id="btn-save-moto" type="submit"
+              class="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors">
+              Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Ver Nota / Detalle -->
+  <div id="note-modal" class="hidden fixed inset-0 z-40 overflow-y-auto" role="dialog" aria-modal="true"
+    aria-labelledby="note-modal-title">
+    <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity" data-close-modal="note-modal"></div>
+
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
+          <div class="min-w-0">
+            <span id="note-folio" class="inline-block text-sm font-bold uppercase tracking-wider text-slate-500"></span>
+            <h2 id="note-modal-title" class="text-lg sm:text-xl font-normal text-slate-900 truncate">Detalle de unidad
+            </h2>
+          </div>
+          <button type="button" data-close-modal="note-modal"
+            class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors"
+            aria-label="Cerrar detalle">
+            <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="grid grid-cols-2 gap-3 text-base">
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500">No. Serie</p>
+              <p id="note-serie" class="mt-0.5 font-mono font-bold text-slate-900 break-all">—</p>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500">No. Motor</p>
+              <p id="note-motor" class="mt-0.5 font-mono font-bold text-slate-900 break-all">—</p>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Cliente</p>
+              <p id="note-cliente" class="mt-0.5 font-medium text-slate-900">—</p>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Enganche</p>
+              <p id="note-enganche" class="mt-0.5 font-medium text-slate-900">—</p>
+            </div>
+          </div>
+
+          <div>
+            <p class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-1.5">Descripción / Nota</p>
+            <div id="note-descripcion"
+              class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-base text-slate-800 whitespace-pre-wrap leading-relaxed min-h-[4.5rem]">
+              Sin descripción.
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+            <button id="btn-note-edit" type="button"
+              class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+              Editar
+            </button>
+            <button type="button" data-close-modal="note-modal"
+              class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de notificaciones Toast -->
+  <div id="toast-container"
+    class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+
+</html>
